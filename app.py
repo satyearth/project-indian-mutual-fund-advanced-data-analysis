@@ -232,7 +232,7 @@ date_range = st.sidebar.date_input(
 start_dt = pd.Timestamp(date_range[0]) if isinstance(date_range, (list, tuple)) and len(date_range) >= 1 else pd.Timestamp(min_dt)
 end_dt = pd.Timestamp(date_range[1]) if isinstance(date_range, (list, tuple)) and len(date_range) == 2 else pd.Timestamp(max_dt)
 
-bench_options = {
+all_bench_options = {
     "NIFTY_50_TR_PROXY": "Nifty 50 (TR Proxy)",
     "NIFTY_NEXT_50_TR_PROXY": "Nifty Next 50 (TR Proxy)",
     "NIFTY_100_TR_PROXY": "Nifty 100 (TR Proxy)",
@@ -242,6 +242,8 @@ bench_options = {
     "SENSEX_TR_PROXY": "BSE Sensex (TR Proxy)",
     "NIFTY_50": "Nifty 50 (Price Return)",
 }
+avail_bench_ids = set(bench["benchmark_id"].unique().tolist())
+bench_options = {k: v for k, v in all_bench_options.items() if k in avail_bench_ids}
 sel_bench = st.sidebar.selectbox(
     "Reference Benchmark",
     list(bench_options.keys()),

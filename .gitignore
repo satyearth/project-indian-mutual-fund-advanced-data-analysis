@@ -19,6 +19,13 @@ __pycache__/
 *.pem
 *.key
 
+# Restricted / non-commercial third-party datasets (re-downloaded locally via prepare_data.py)
+data/raw/indices/
+data/raw/rbi_policy_rates.csv
+data/raw/cpi_inflation.csv
+data/cleaned/benchmarks_pri_local.parquet
+data/cleaned/macro_restricted_local.parquet
+
 # Temporary & OS files
 .DS_Store
 Thumbs.db

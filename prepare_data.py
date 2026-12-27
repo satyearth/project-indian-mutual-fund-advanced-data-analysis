@@ -11,13 +11,17 @@ Sources (all public / open-access with attribution):
      aswinv90/indian-market-historical-data (non-commercial educational license).
 
 Output datasets in data/cleaned/:
-  - schemes_master.parquet / schemes_master.csv  (full AMFI MF universe, 11k+ rows)
-  - panel_schemes.parquet / panel_schemes.csv    (selected Growth panel + benchmark proxies)
-  - nav_daily.parquet                            (10-year daily NAVs, 2016-12-23 to 2026-12-24)
-  - aum_monthly.parquet                          (month-end fund-level AUM, 2019-02 to 2026-12)
-  - benchmarks_daily.parquet                     (NSE price-return indices + Direct index fund TR proxies)
-  - risk_free_monthly.parquet                    (monthly risk-free rate, 10Y G-Sec, RBI repo, CPI)
-  - data_quality_report.json                     (profiling, cleaning counts, and validation checks)
+  - schemes_master.parquet          (full AMFI MF universe, 11k+ rows)
+  - panel_schemes.parquet           (selected Growth panel + benchmark proxies)
+  - nav_daily.parquet               (10-year daily NAVs, 2016-12-23 to 2026-12-24)
+  - aum_monthly.parquet             (month-end fund-level AUM, 2019-02 to 2026-12)
+  - benchmarks_daily.parquet        (7 permitted Direct index fund TR proxies)
+  - benchmarks_pri_local.parquet    (local-only NSE/BSE PRI series, gitignored)
+  - risk_free_monthly.parquet       (OECD/FRED CC BY 4.0 short-term rate & 10Y G-Sec)
+  - macro_restricted_local.parquet  (local-only RBI repo & CPI YoY %, gitignored)
+  - scheme_metrics.parquet          (derived financial & risk metrics)
+  - scheme_scores.parquet           (derived category-relative composite scores)
+  - data_quality_report.json        (profiling, cleaning counts, and validation checks)
 """
 
 from __future__ import annotations
@@ -642,11 +646,24 @@ def clean_nav_history(nav_raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     return df, audit
 
 
-def build_benchmarks_daily(nav_clean: pd.DataFrame) -> pd.DataFrame:
-    frames = []
-    # 1. Official NSE/BSE Price Return Indices (2016-12-23 to 2026-12-23)
+def build_benchmarks_daily(nav_clean: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return (permitted_tr_proxies, restricted_local_pri_indices)."""
+    tr_frames = []
+    # Permitted AMFI Direct Index Fund Total-Return Proxies (real Growth NAVs)
+    for bid, bname, scode in TR_PROXY_SPECS:
+        d = nav_clean[nav_clean["scheme_code"] == scode][["nav_date", "nav"]].copy()
+        d = d.rename(columns={"nav_date": "date", "nav": "close"})
+        d["benchmark_id"] = bid
+        d["benchmark_name"] = bname
+        d["series_type"] = "direct_index_fund_tr_proxy"
+        tr_frames.append(d[["benchmark_id", "benchmark_name", "series_type", "date", "close"]])
+
+    pri_frames = []
+    # Local-only non-commercial NSE/BSE Price Return Indices (excluded from Git redistribution)
     for idx in ["NIFTY_50", "NIFTY_100", "NIFTY_200", "NIFTY_500", "NIFTY_MIDCAP_50", "NIFTY_BANK", "NIFTY_IT", "NIFTY_PHARMA", "SENSEX", "INDIA_VIX"]:
         p = INDICES_DIR / f"{idx}.parquet"
+        if not p.exists():
+            continue
         d = pd.read_parquet(p).reset_index()
         date_col = d.columns[0]
         d = d.rename(columns={date_col: "date", "Close": "close"})
@@ -657,71 +674,78 @@ def build_benchmarks_daily(nav_clean: pd.DataFrame) -> pd.DataFrame:
         d["benchmark_id"] = idx
         d["benchmark_name"] = idx.replace("_", " ") + " (PRI)" if idx != "INDIA_VIX" else "India VIX"
         d["series_type"] = "volatility_index" if idx == "INDIA_VIX" else "price_return_index"
-        frames.append(d[["benchmark_id", "benchmark_name", "series_type", "date", "close"]])
+        pri_frames.append(d[["benchmark_id", "benchmark_name", "series_type", "date", "close"]])
 
-    # 2. Direct Index Fund Total-Return Proxies (real AMFI Growth NAVs)
-    for bid, bname, scode in TR_PROXY_SPECS:
-        d = nav_clean[nav_clean["scheme_code"] == scode][["nav_date", "nav"]].copy()
-        d = d.rename(columns={"nav_date": "date", "nav": "close"})
-        d["benchmark_id"] = bid
-        d["benchmark_name"] = bname
-        d["series_type"] = "direct_index_fund_tr_proxy"
-        frames.append(d[["benchmark_id", "benchmark_name", "series_type", "date", "close"]])
-
-    out = pd.concat(frames, ignore_index=True).sort_values(["benchmark_id", "date"]).reset_index(drop=True)
-    return out
+    tr_out = pd.concat(tr_frames, ignore_index=True).sort_values(["benchmark_id", "date"]).reset_index(drop=True)
+    pri_out = (
+        pd.concat(pri_frames, ignore_index=True).sort_values(["benchmark_id", "date"]).reset_index(drop=True)
+        if pri_frames
+        else pd.DataFrame(columns=["benchmark_id", "benchmark_name", "series_type", "date", "close"])
+    )
+    return tr_out, pri_out
 
 
-def build_risk_free_monthly() -> pd.DataFrame:
-    # OECD/FRED monthly short-term interbank/call money rate for India (%)
+def build_risk_free_monthly() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return (permitted_fred_rf, restricted_local_macro)."""
+    # OECD/FRED monthly short-term interbank/call money rate for India (%) — CC BY 4.0
     st = pd.read_csv(RAW_DIR / "india_short_term_rate_fred.csv")
     st.columns = ["date", "rf_short_term_pct"]
     st["date"] = pd.to_datetime(st["date"])
     st["rf_short_term_pct"] = pd.to_numeric(st["rf_short_term_pct"], errors="coerce")
 
-    # OECD/FRED monthly 10-year G-Sec yield for India (%)
+    # OECD/FRED monthly 10-year G-Sec yield for India (%) — CC BY 4.0
     gsec = pd.read_csv(RAW_DIR / "india_10y_gsec_fred.csv")
     gsec.columns = ["date", "gsec_10y_pct"]
     gsec["date"] = pd.to_datetime(gsec["date"])
     gsec["gsec_10y_pct"] = pd.to_numeric(gsec["gsec_10y_pct"], errors="coerce")
 
-    # RBI policy rates (event-based -> forward-filled to monthly grid)
-    rbi = pd.read_csv(RAW_DIR / "rbi_policy_rates.csv")
-    rbi["date"] = pd.to_datetime(rbi["Date"])
-    rbi = rbi.sort_values("date")
-
-    # CPI inflation
-    cpi = pd.read_csv(RAW_DIR / "cpi_inflation.csv")
-    cpi_date_col = cpi.columns[0]
-    cpi["date"] = pd.to_datetime(cpi[cpi_date_col], errors="coerce")
-    cpi = cpi.dropna(subset=["date"]).sort_values("date")
-    cpi_val_col = [c for c in cpi.columns if "cpi" in c.lower() or "infl" in c.lower() or "yoy" in c.lower()]
-    cpi_series = cpi[["date", cpi_val_col[0]]].rename(columns={cpi_val_col[0]: "cpi_yoy_pct"}) if cpi_val_col else None
-
     grid = pd.DataFrame({"date": pd.date_range("2016-12-01", "2026-12-01", freq="MS")})
-    out = grid.merge(st, on="date", how="left").merge(gsec, on="date", how="left")
+    rf_out = grid.merge(st, on="date", how="left").merge(gsec, on="date", how="left")
     # Forward-fill ONLY the latest single missing December 2026 macro print from November 2026
-    out["rf_short_term_pct"] = out["rf_short_term_pct"].ffill()
-    out["gsec_10y_pct"] = out["gsec_10y_pct"].ffill()
+    rf_out["rf_short_term_pct"] = rf_out["rf_short_term_pct"].ffill()
+    rf_out["gsec_10y_pct"] = rf_out["gsec_10y_pct"].ffill()
+    rf_out["month_start"] = rf_out["date"].dt.date
 
-    # Merge RBI repo rate as-of each month start (no look-ahead bias)
-    out = pd.merge_asof(
-        out.sort_values("date"),
-        rbi[["date", "Repo"]].rename(columns={"Repo": "rbi_repo_pct"}).sort_values("date"),
-        on="date",
-        direction="backward",
+    # Local-only non-commercial macro series (RBI repo rate & CPI Inflation YoY %)
+    macro_out = grid.copy()
+    rbi_path = RAW_DIR / "rbi_policy_rates.csv"
+    if rbi_path.exists():
+        rbi = pd.read_csv(rbi_path)
+        rbi["date"] = pd.to_datetime(rbi["Date"])
+        rbi = rbi.sort_values("date")
+        macro_out = pd.merge_asof(
+            macro_out.sort_values("date"),
+            rbi[["date", "Repo"]].rename(columns={"Repo": "rbi_repo_pct"}).sort_values("date"),
+            on="date",
+            direction="backward",
+        )
+    else:
+        macro_out["rbi_repo_pct"] = np.nan
+
+    cpi_path = RAW_DIR / "cpi_inflation.csv"
+    if cpi_path.exists():
+        cpi = pd.read_csv(cpi_path)
+        if "Inflation_YoY_Pct" not in cpi.columns:
+            raise ValueError(f"Expected 'Inflation_YoY_Pct' column in {cpi_path}, found: {list(cpi.columns)}")
+        cpi["date"] = pd.to_datetime(cpi["Date"], errors="coerce")
+        cpi = cpi.dropna(subset=["date"]).sort_values("date")
+        cpi["cpi_yoy_pct"] = pd.to_numeric(cpi["Inflation_YoY_Pct"], errors="coerce")
+        cpi["month_start"] = cpi["date"].dt.to_period("M").dt.to_timestamp()
+        cpi_m = cpi.groupby("month_start", as_index=False)["cpi_yoy_pct"].last().rename(columns={"month_start": "date"})
+        macro_out = macro_out.merge(cpi_m, on="date", how="left")
+    else:
+        macro_out["cpi_yoy_pct"] = np.nan
+
+    macro_out["month_start"] = macro_out["date"].dt.date
+    return (
+        rf_out.sort_values("date").reset_index(drop=True),
+        macro_out.sort_values("date").reset_index(drop=True),
     )
-    if cpi_series is not None:
-        cpi_series = cpi_series.copy()
-        cpi_series["month_start"] = cpi_series["date"].dt.to_period("M").dt.to_timestamp()
-        cpi_m = cpi_series.groupby("month_start", as_index=False)["cpi_yoy_pct"].last().rename(columns={"month_start": "date"})
-        out = out.merge(cpi_m, on="date", how="left")
-
-    out["month_start"] = out["date"].dt.date
-    return out.sort_values("date").reset_index(drop=True)
 
 
 def main() -> None:
+    import analytics as an
+
     CLEAN_DIR.mkdir(parents=True, exist_ok=True)
     download_raw_if_missing()
 
@@ -740,8 +764,8 @@ def main() -> None:
         nav_raw, aum_raw = fetch_remote_nav_and_aum(panel)
 
     nav_clean, nav_audit = clean_nav_history(nav_raw)
-    benchmarks = build_benchmarks_daily(nav_clean)
-    rf_monthly = build_risk_free_monthly()
+    benchmarks, benchmarks_pri_local = build_benchmarks_daily(nav_clean)
+    rf_monthly, macro_local = build_risk_free_monthly()
 
     # Clean monthly AUM
     aum_clean = aum_raw.copy()
@@ -752,15 +776,26 @@ def main() -> None:
         subset=["amfi_ssd_fund_id", "month_start"], keep="last"
     )
 
-    # Save cleaned datasets (ZSTD compression for compact GitHub-friendly Parquet)
+    # Save cleaned datasets (ZSTD compression; Parquet only — no redundant CSV duplicates)
     master.to_parquet(CLEAN_DIR / "schemes_master.parquet", index=False, compression="zstd")
-    master.to_csv(CLEAN_DIR / "schemes_master.csv", index=False)
     panel.to_parquet(CLEAN_DIR / "panel_schemes.parquet", index=False, compression="zstd")
-    panel.to_csv(CLEAN_DIR / "panel_schemes.csv", index=False)
     nav_clean.to_parquet(CLEAN_DIR / "nav_daily.parquet", index=False, compression="zstd")
     aum_clean.to_parquet(CLEAN_DIR / "aum_monthly.parquet", index=False, compression="zstd")
     benchmarks.to_parquet(CLEAN_DIR / "benchmarks_daily.parquet", index=False, compression="zstd")
     rf_monthly.to_parquet(CLEAN_DIR / "risk_free_monthly.parquet", index=False, compression="zstd")
+
+    # Save restricted non-commercial derived datasets locally only (gitignored)
+    if not benchmarks_pri_local.empty:
+        benchmarks_pri_local.to_parquet(CLEAN_DIR / "benchmarks_pri_local.parquet", index=False, compression="zstd")
+    macro_local.to_parquet(CLEAN_DIR / "macro_restricted_local.parquet", index=False, compression="zstd")
+
+    # Regenerate all derived financial metrics and category-relative scores
+    print("Computing derived scheme metrics and category-relative scores...")
+    metrics_df = an.compute_all_metrics(panel, nav_clean, benchmarks, rf_monthly)
+    scores_df = an.compute_category_scores(metrics_df, plan_filter="Direct")
+    metrics_df.to_parquet(CLEAN_DIR / "scheme_metrics.parquet", index=False, compression="zstd")
+    scores_df.to_parquet(CLEAN_DIR / "scheme_scores.parquet", index=False, compression="zstd")
+    print(f"Saved scheme_metrics.parquet ({len(metrics_df):,} rows) and scheme_scores.parquet ({len(scores_df):,} rows)")
 
     # Coverage summary for panel
     obs_per_scheme = nav_clean.groupby("scheme_code").agg(
@@ -785,6 +820,10 @@ def main() -> None:
             "categories_in_panel": int(panel["category_std"].nunique()),
             "amcs_in_panel": int(panel["amc"].nunique()),
         },
+        "derived_outputs": {
+            "scheme_metrics_rows": int(len(metrics_df)),
+            "scheme_scores_rows": int(len(scores_df)),
+        },
         "aum_history_summary": {
             "rows": int(len(aum_clean)),
             "unique_funds": int(aum_clean["amfi_ssd_fund_id"].nunique()),
@@ -792,15 +831,18 @@ def main() -> None:
             "max_date": str(aum_clean["report_date"].max().date()),
         },
         "benchmarks_summary": {
-            "series_count": int(benchmarks["benchmark_id"].nunique()),
-            "rows": int(len(benchmarks)),
-            "ids": sorted(benchmarks["benchmark_id"].unique().tolist()),
+            "permitted_tr_proxy_series": int(benchmarks["benchmark_id"].nunique()),
+            "permitted_tr_proxy_rows": int(len(benchmarks)),
+            "permitted_ids": sorted(benchmarks["benchmark_id"].unique().tolist()),
+            "local_pri_series": int(benchmarks_pri_local["benchmark_id"].nunique()),
+            "local_pri_rows": int(len(benchmarks_pri_local)),
         },
         "risk_free_summary": {
             "months": int(len(rf_monthly)),
             "avg_rf_short_term_pct": round(float(rf_monthly["rf_short_term_pct"].mean()), 3),
-            "avg_rbi_repo_pct": round(float(rf_monthly["rbi_repo_pct"].mean()), 3),
             "avg_gsec_10y_pct": round(float(rf_monthly["gsec_10y_pct"].mean()), 3),
+            "local_avg_rbi_repo_pct": round(float(macro_local["rbi_repo_pct"].mean()), 3) if macro_local["rbi_repo_pct"].notna().any() else None,
+            "local_avg_cpi_yoy_pct": round(float(macro_local["cpi_yoy_pct"].mean()), 3) if macro_local["cpi_yoy_pct"].notna().any() else None,
         },
     }
     (CLEAN_DIR / "data_quality_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

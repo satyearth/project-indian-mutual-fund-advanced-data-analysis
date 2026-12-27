@@ -9,10 +9,10 @@ All data comes from real, verifiable public disclosures and statistical series. 
 - **Scheme universe (`schemes_master`):** 11,435 standard mutual fund schemes across 66 AMCs (8,845 active, 2,590 inactive; 163 SIFs excluded). Deduplicated to **2,153 unique fund families** totaling **₹90.66 lakh crore** in AUM (December 2026).
 - **Historical daily NAV panel (`nav_daily`):** **1,762,160 daily observations** for 811 stratified Growth schemes across 25 SEBI categories and 40 AMCs (`2016-12-23` to `2026-12-24`), including 48 inactive/merged schemes for survivorship awareness.
 - **Historical AUM panel (`aum_monthly`):** **116,630 month-end fund-level AUM records** (`2019-02-27` to `2026-12-23`) across 2,268 unique funds.
-- **Benchmarks (`benchmarks_daily`):** 17 daily series (10 NSE/BSE price-return and volatility indices plus 7 Direct-Plan Growth index funds serving as transparent total-return proxies).
-- **Risk-free rate & macro (`risk_free_monthly`):** 121 monthly observations of OECD/FRED India short-term interbank/call money rates (`IRSTCI01INM156N`, 10Y mean 5.81%), 10Y G-Sec yield (`INDIRLTLT01STM`), RBI policy repo rate, and CPI inflation.
+- **Benchmarks (`benchmarks_daily`):** 7 Direct-Plan Growth index funds serving as permitted, transparent total-return proxies (AMFI NAVs). An additional 10 NSE/BSE price-return/volatility indices (`benchmarks_pri_local.parquet`) are fetched locally by `prepare_data.py` and excluded from Git redistribution due to non-commercial licensing.
+- **Risk-free rate & macro (`risk_free_monthly`):** 121 monthly observations of OECD/FRED India short-term interbank/call money rates (`IRSTCI01INM156N`, 10Y mean 5.81%, CC BY 4.0) and 10Y G-Sec yield (`INDIRLTLT01STM`, CC BY 4.0). RBI repo rate and CPI YoY inflation (`Inflation_YoY_Pct`) are built locally into `macro_restricted_local.parquet` and excluded from Git redistribution.
 
-Primary upstream sources: AMFI India (daily NAVs, `NAVAll.txt`, scheme-level AUM, TER filings), SEBI Scheme Summary Documents via TigZig MFPRO bulk Parquet exports (CC0 compilation), `captn3m0/india-mutual-fund-ter-tracker` (MIT), OECD/FRED, and `aswinv90/indian-market-historical-data` (non-commercial educational license). Full licensing, redistribution terms, and known limitations are documented in [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md).
+Primary upstream sources: AMFI India (daily NAVs, `NAVAll.txt`, scheme-level AUM, TER filings), SEBI Scheme Summary Documents via TigZig MFPRO (CC0), `captn3m0/india-mutual-fund-ter-tracker` (MIT), and OECD/FRED (CC BY 4.0). Restricted non-commercial files (`aswinv90/indian-market-historical-data`) are not redistributed in Git; run `python prepare_data.py` locally to download them for personal/educational use. See [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md) for full licensing and schema details.
 
 ## Tools & Technologies
 
@@ -68,8 +68,8 @@ Selected analytical charts exported from the notebooks are stored in `visuals/`,
 ```text
 project-indian-mutual-fund-advanced-data-analysis/
 ├── data/
-│   ├── raw/                     # Downloaded AMFI, TER, FRED, RBI & index files
-│   └── cleaned/                 # Cleaned Parquet/CSV datasets & quality report
+│   ├── raw/                     # Permitted AMFI, TER & OECD/FRED raw files
+│   └── cleaned/                 # Parquet datasets (ZSTD), metrics, scores & quality report
 ├── notebooks/
 │   ├── 01_data_collection_and_cleaning.ipynb
 │   ├── 02_exploratory_data_analysis.ipynb
@@ -116,7 +116,7 @@ The cleaned datasets are already included so you can launch the dashboard immedi
 streamlit run app.py
 ```
 
-To rebuild all cleaned datasets from upstream sources:
+To rebuild all cleaned datasets, derived metrics, and scores (and download restricted non-commercial index/macro files locally):
 
 ```bash
 python prepare_data.py

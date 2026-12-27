@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-27T17:14:00.084046+00:00",
+  "generated_at_utc": "2026-12-27T18:51:45.276432+00:00",
   "analysis_window": {
     "start": "2016-12-23",
     "end": "2026-12-24"
@@ -87,6 +87,10 @@
     "categories_in_panel": 25,
     "amcs_in_panel": 40
   },
+  "derived_outputs": {
+    "scheme_metrics_rows": 811,
+    "scheme_scores_rows": 407
+  },
   "aum_history_summary": {
     "rows": 116630,
     "unique_funds": 2268,
@@ -94,32 +98,25 @@
     "max_date": "2026-12-23"
   },
   "benchmarks_summary": {
-    "series_count": 17,
-    "rows": 39185,
-    "ids": [
-      "INDIA_VIX",
-      "NIFTY_100",
+    "permitted_tr_proxy_series": 7,
+    "permitted_tr_proxy_rows": 14572,
+    "permitted_ids": [
       "NIFTY_100_TR_PROXY",
-      "NIFTY_200",
-      "NIFTY_50",
-      "NIFTY_500",
       "NIFTY_500_TR_PROXY",
       "NIFTY_50_TR_PROXY",
-      "NIFTY_BANK",
-      "NIFTY_IT",
       "NIFTY_MIDCAP_150_TR_PROXY",
-      "NIFTY_MIDCAP_50",
       "NIFTY_NEXT_50_TR_PROXY",
-      "NIFTY_PHARMA",
       "NIFTY_SMALLCAP_250_TR_PROXY",
-      "SENSEX",
       "SENSEX_TR_PROXY"
-    ]
+    ],
+    "local_pri_series": 10,
+    "local_pri_rows": 24613
   },
   "risk_free_summary": {
     "months": 121,
     "avg_rf_short_term_pct": 5.807,
-    "avg_rbi_repo_pct": 5.551,
-    "avg_gsec_10y_pct": 6.895
+    "avg_gsec_10y_pct": 6.895,
+    "local_avg_rbi_repo_pct": 5.551,
+    "local_avg_cpi_yoy_pct": 4.997
   }
 }
