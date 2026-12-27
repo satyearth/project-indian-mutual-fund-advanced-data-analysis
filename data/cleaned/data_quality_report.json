@@ -1,0 +1,125 @@
+{
+  "generated_at_utc": "2026-12-27T17:14:00.084046+00:00",
+  "analysis_window": {
+    "start": "2016-12-23",
+    "end": "2026-12-24"
+  },
+  "scheme_master_audit": {
+    "total_raw_rows": 11598,
+    "sif_excluded_rows": 163,
+    "mf_rows_after_filter": 11435,
+    "duplicate_scheme_codes_removed": 0,
+    "active_schemes": 8845,
+    "inactive_schemes": 2590,
+    "unique_amcs": 66,
+    "unique_fund_families_dedup": 2153,
+    "total_dedup_aum_cr": 9065823.89,
+    "growth_direct_regular": 4478,
+    "amfi_navall_matched_schemes": 9952,
+    "ter_invalid_nullified": 0,
+    "ter_tracker_external_rows": 2227,
+    "missing_counts": {
+      "aum_cr_all_plans": 2795,
+      "ter_applicable": 3013,
+      "allotment_date": 492,
+      "riskometer": 71,
+      "benchmark_filed": 89,
+      "min_sip_inr": 7040,
+      "min_lumpsum_inr": 665
+    }
+  },
+  "nav_history_audit": {
+    "raw_nav_rows": 1762160,
+    "null_rows_dropped": 0,
+    "non_positive_nav_dropped": 0,
+    "duplicate_scheme_date_removed": 0,
+    "clean_nav_rows": 1762160,
+    "unique_schemes_with_nav": 811,
+    "min_nav_date": "2016-12-23",
+    "max_nav_date": "2026-12-24",
+    "extreme_daily_move_gt_25pct_raw": 6,
+    "face_value_adjustments_applied": [
+      {
+        "scheme_code": 112636,
+        "event_date": "2022-11-27",
+        "raw_ratio": 0.01,
+        "back_adjust_factor": 0.01
+      },
+      {
+        "scheme_code": 119164,
+        "event_date": "2022-11-27",
+        "raw_ratio": 0.01,
+        "back_adjust_factor": 0.01
+      },
+      {
+        "scheme_code": 140182,
+        "event_date": "2017-07-02",
+        "raw_ratio": 100.0354,
+        "back_adjust_factor": 100.0
+      },
+      {
+        "scheme_code": 140196,
+        "event_date": "2017-07-02",
+        "raw_ratio": 100.0359,
+        "back_adjust_factor": 100.0
+      },
+      {
+        "scheme_code": 145481,
+        "event_date": "2018-11-04",
+        "raw_ratio": 100.0171,
+        "back_adjust_factor": 100.0
+      },
+      {
+        "scheme_code": 145486,
+        "event_date": "2018-11-04",
+        "raw_ratio": 100.0178,
+        "back_adjust_factor": 100.0
+      }
+    ],
+    "extreme_daily_move_gt_25pct_residual": 0
+  },
+  "panel_summary": {
+    "selected_schemes": 811,
+    "schemes_with_nav_data": 811,
+    "schemes_gte_5y": 759,
+    "schemes_gte_10y": 476,
+    "inactive_schemes_in_panel": 48,
+    "categories_in_panel": 25,
+    "amcs_in_panel": 40
+  },
+  "aum_history_summary": {
+    "rows": 116630,
+    "unique_funds": 2268,
+    "min_date": "2019-02-27",
+    "max_date": "2026-12-23"
+  },
+  "benchmarks_summary": {
+    "series_count": 17,
+    "rows": 39185,
+    "ids": [
+      "INDIA_VIX",
+      "NIFTY_100",
+      "NIFTY_100_TR_PROXY",
+      "NIFTY_200",
+      "NIFTY_50",
+      "NIFTY_500",
+      "NIFTY_500_TR_PROXY",
+      "NIFTY_50_TR_PROXY",
+      "NIFTY_BANK",
+      "NIFTY_IT",
+      "NIFTY_MIDCAP_150_TR_PROXY",
+      "NIFTY_MIDCAP_50",
+      "NIFTY_NEXT_50_TR_PROXY",
+      "NIFTY_PHARMA",
+      "NIFTY_SMALLCAP_250_TR_PROXY",
+      "SENSEX",
+      "SENSEX_TR_PROXY"
+    ]
+  },
+  "risk_free_summary": {
+    "months": 121,
+    "avg_rf_short_term_pct": 5.807,
+    "avg_rbi_repo_pct": 5.551,
+    "avg_gsec_10y_pct": 6.895
+  }
+}
